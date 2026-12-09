@@ -43,7 +43,7 @@ button{cursor:pointer}
 .tab b{font-weight:600;opacity:.7;margin-left:6px}
 main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:28px;align-items:start}
-@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.pv{order:-1}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.pv{order:-1;position:static}.pv .stage{max-height:none}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
 .chip{min-height:44px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);text-align:left;line-height:1.15}
 .chip small{display:block;color:var(--mute);font-size:13px}
@@ -69,6 +69,10 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .empty{padding:36px 18px;text-align:center;color:var(--mute)}
 .pv{position:sticky;top:12px}
+.pvh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.pvh .btn{min-height:36px;padding:4px 12px;font-size:14px}
+.pv.off{position:static}
+@media(max-width:900px){.pv{position:static}.pv .stage{max-height:none}}
 .pv .stage{background:light-dark(#d6d8db,#0d0e10);border-radius:12px;padding:20px;display:flex;justify-content:center;overflow:auto;max-height:calc(100vh - 140px)}
 .pv .meta{font-size:13px;color:var(--mute);margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
@@ -2689,7 +2693,7 @@ function renderBar(){
   $('#ng').textContent=I().g.length;$('#np').textContent=I().p.length;
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===S.tab));
 }
-function pv(html,meta){return `<aside class="pv"><div class="stage" id="stage">${html}</div><div class="meta">${meta}</div></aside>`}
+function pv(html,meta){const off=!!S.set.pvOff;return `<aside class="pv${off?' off':''}"><div class="pvh"><b>Aperçu</b><button class="btn" id="pvtog">${off?'Afficher l\'aperçu':'Masquer l\'aperçu'}</button></div>${off?'':`<div class="stage" id="stage">${html}</div><div class="meta">${meta}</div>`}</aside>`}
 const SST='min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 6px;font-size:14px';
 const LENS=[75,88,125,431.8];
 const MB=2;// marge bas (mm) : la VC-500W rogne la fin avant la coupe
@@ -3099,6 +3103,7 @@ main.addEventListener('click',async e=>{
     case'pscan':scanWifi();break;
     case'dpman':{try{await dk.permissions.manage();dpInit()}catch(err){}break}
     case'dpins':{try{const r=await dk.install.request();if(r==='installed'){dkState='installed';dpRefresh()}}catch(err){toast('Installation impossible ici')}break}
+    case'pvtog':{S.set.pvOff=!S.set.pvOff;touch('set');renderMain();break}
     case'dpopen':{try{await dk.install.open()}catch(err){}break}
     case'allprint':case'allpdf':case'allpng':{const l=[...document.querySelectorAll('.ps:checked')].map(c=>({k:c.dataset.k,o:(c.dataset.k==='g'?i.g:i.p).find(x=>x.id===c.dataset.id)})).filter(x=>x.o);exportList(l,b.id.slice(3));break}
     case'exp':{const d=JSON.stringify({app:'thtm-etiquettes',v:1,set:S.set,inst:S.inst},null,1);if(dl){try{await dl.save({filename:'etiquettes_sauvegarde_'+today()+'.json',data:d});toast('Sauvegarde exportée')}catch(err){if(!err||err.code!=='declined')toast('Export indisponible : utilisez « Copier les données »')}}else toast('Export indisponible : utilisez « Copier les données »');break}
