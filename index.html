@@ -105,7 +105,7 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 .pc .pr b{font:800 21px "Barlow Condensed",sans-serif;text-align:right}
 .pc .nt{font:500 13px Barlow,sans-serif;white-space:pre-wrap;margin-top:4px}
 .pc .qr{display:flex;flex-direction:column;align-items:center;margin-top:10px}
-.pc .qr .q{background:#fff;padding:7px;border-radius:7px;line-height:0}
+.pc .qr .q{background:#fff;border-radius:6px;line-height:0}
 .pc .qr small{font:500 11px Barlow,sans-serif;opacity:.75;margin-top:4px}
 .pc .ft{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.35);padding:7px 12px;font:600 13px Barlow,sans-serif}
 .pc .ft img{height:26px;background:#fff;border-radius:50%;padding:2px}
@@ -2633,8 +2633,9 @@ function lbGroupe(g,i,W){
   <div class="reg">${fluo?'Règlement (UE) 2024/573 · PRG Annexe '+esc(r.an):'Hors champ du règlement (UE) 2024/573'}</div></div>
 </div>`;
 }
-function qrImg(t,px){
-  try{const q=qrcode(0,'M');q.addData(unescape(encodeURIComponent(t)));q.make();const n=q.getModuleCount(),k=Math.max(1,Math.floor(px/n)),c=document.createElement('canvas');c.width=c.height=n*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect(x*k,y*k,k,k);return `<img src="${c.toDataURL()}" width="${n*k}" height="${n*k}" alt="">`}catch(e){return ''}
+function qrImg(t){
+  // module = 4 px = 0,5 mm imprimé, zone blanche de 4 modules, texte limité (version ≤ 5)
+  try{let b=unescape(encodeURIComponent(t));if(b.length>100)b=b.slice(0,100);const q=qrcode(0,'L');q.addData(b);q.make();const n=q.getModuleCount(),m=n+8,k=4,c=document.createElement('canvas');c.width=c.height=m*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*k,(y+4)*k,k,k);return `<img src="${c.toDataURL()}" width="${m*k}" height="${m*k}" alt="">`}catch(e){return ''}
 }
 function lbPoste(p,i,W){
   const g=i.g.find(x=>x.id===p.gid),d=p.dg||{},h=horaires(d).map(x=>x.replace('h',':'));
@@ -2642,7 +2643,7 @@ function lbPoste(p,i,W){
   const dmax=d.dmax?fr(num(d.dmax),0)+' min max':'';
   const dgx=[DGT[d.type]||'',d.tfin!==''&&d.tfin!=null?'fin '+deg(d.tfin):'',d.egout?'égouttage '+fr(num(d.egout),0)+' min':''].filter(Boolean).join(' · ');
   const pr=[['Fluide',fl],['Consigne',deg(p.cons)],['Adresse',p.adr],['Régulation',p.regul]].filter(x=>x[1]);
-  const qt=[[p.rep,p.nom,p.local].filter(Boolean).join(' '),[i.client,i.site].filter(Boolean).join(' – '),'Consigne '+(deg(p.cons)||'—')+(fl?' · '+fl:''),h.length?'Dégivrages '+h.join(' ')+(d.dmax?' ('+fr(num(d.dmax),0)+' min max)':''):'',[p.regul,p.adr].filter(Boolean).join(' · '),[S.set.inst,S.set.tel].filter(Boolean).join(' ')].filter(Boolean).join('\n');
+  const qt=[[p.rep,p.nom].filter(Boolean).join(' '),(deg(p.cons)||'')+(fl?' '+fl:''),h.length?'Degivrage '+h.join(' ')+(d.dmax?' '+fr(num(d.dmax),0)+'min':''):'',S.set.tel||''].filter(Boolean).join('\n');
   const logo=S.set.logo!==false?`<img src="${LOGO}" alt="">`:'';
   return `<div class="pc${p.type==='neg'?' neg':''}" style="width:${W*8}px"><div class="in">
     <div class="bdg"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23${p.type==='neg'?'1d52c9':'c8161d'}'/%3E%3C/svg%3E" width="10" height="10" alt="">${p.type==='neg'?'Froid négatif':'Froid positif'}</div>
@@ -2651,7 +2652,7 @@ function lbPoste(p,i,W){
     ${dgx?`<div class="dgx">${esc(dgx)}</div>`:''}
     ${pr.length?`<div class="st">Paramètres techniques</div>${pr.map(([k,v])=>`<div class="pr"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}`:''}
     ${p.notes?`<div class="nt">${esc(p.notes)}</div>`:''}
-    <div class="qr"><div class="q">${qrImg(qt,130)}</div><small>Fiche du poste</small></div>
+    <div class="qr"><div class="q">${qrImg(qt)}</div><small>Fiche du poste</small></div>
   </div><div class="ft">${logo}<b>${esc(S.set.inst||'THTM Réfrigération')}</b><em>${p.date?'Posé le '+esc(fdate(p.date)):''}${S.set.tel?'<br>'+esc(S.set.tel):''}</em></div></div>`;
 }
 
@@ -2694,7 +2695,7 @@ function pv(html,meta){return `<aside class="pv"><div class="stage" id="stage">$
 const SST='min-height:36px;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:2px 6px;font-size:14px';
 const LENS=[75,88,125,431.8];
 const MB=2;// marge bas (mm) : la VC-500W rogne la fin avant la coupe
-function lenFor(h){h+=MB;if(S.set.fmt!=50||!window.claude)return Math.ceil(h);const v=S.set.len||'auto';if(v!=='auto')return +v;return LENS.find(l=>l>=h-0.5)||431.8}
+function lenFor(h){h+=MB;if(S.set.fmt!=50||!window.claude)return Math.ceil(h);const v=S.set.len||'auto';if(v!=='auto')return +v;if((S.set.pm||'wifi')==='wifi')return Math.ceil(h);return LENS.find(l=>l>=h-0.5)||431.8}
 function fmtSel(){return `<select id="fmt" aria-label="Format" style="${SST}"><option value="50"${S.set.fmt==50?' selected':''}>Rouleau 50 mm</option><option value="100"${S.set.fmt==100?' selected':''}>Largeur 100 mm</option></select>${S.set.fmt==50?`<select id="len" aria-label="Longueur" style="${SST}">${[['auto','Longueur auto'],...LENS.map(l=>[String(l),'50 × '+String(l).replace('.',',')+' mm'])].map(([v,t])=>`<option value="${v}"${String(S.set.len||'auto')===v?' selected':''}>${t}</option>`).join('')}</select>`:''}`}
 function renderMain(){
   const i=I();
@@ -2730,7 +2731,7 @@ function renderMain(){
   ${items.length?`<div class="prt">${items.map(x=>`<label><input type="checkbox" class="ps" data-k="${x.k}" data-id="${esc(x.o.id)}" checked><span>${esc(x.t)}<small>${esc(x.s)}</small></span></label>`).join('')}</div>`:'<div class="empty">Rien à imprimer pour l\'instant.</div>'}
   <div class="acts"><span style="align-self:center">Format</span>${fmtSel()}</div>
   <div class="acts"><button class="btn pri" id="allprint">Imprimer la sélection</button><button class="btn" id="allpdf">PDF : une étiquette par page</button><button class="btn" id="allpng">Images PNG</button></div>
-  <p class="note">En longueur auto, chaque étiquette prend le plus petit format du pilote VC-500W qui la contient (50 × 75, 88 ou 125 mm). 300 dpi, sans mise à l'échelle.</p></div>
+  <p class="note">En longueur auto : longueur exacte de l'étiquette en Wi-Fi ; avec le pilote USB, plus petit format qui la contient (50 × 75, 88 ou 125 mm). 300 dpi.</p></div>
   <div class="card" id="dp">${dpHtml()}</div>
   <div class="out" id="out"></div>`;
 }
