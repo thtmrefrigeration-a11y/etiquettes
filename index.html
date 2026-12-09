@@ -2634,8 +2634,8 @@ function lbGroupe(g,i,W){
 </div>`;
 }
 function qrImg(t){
-  // module = 4 px = 0,5 mm imprimé, zone blanche de 4 modules, texte limité (version ≤ 5)
-  try{let b=unescape(encodeURIComponent(t));if(b.length>100)b=b.slice(0,100);const q=qrcode(0,'L');q.addData(b);q.make();const n=q.getModuleCount(),m=n+8,k=4,c=document.createElement('canvas');c.width=c.height=m*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*k,(y+4)*k,k,k);return `<img src="${c.toDataURL()}" width="${m*k}" height="${m*k}" alt="">`}catch(e){return ''}
+  // module = 4 px = 0,5 mm imprimé, zone blanche de 4 modules, texte limité (version ≤ 6)
+  try{let b=unescape(encodeURIComponent(t));if(b.length>130)b=b.slice(0,130);const q=qrcode(0,'L');q.addData(b);q.make();const n=q.getModuleCount(),m=n+8,k=4,c=document.createElement('canvas');c.width=c.height=m*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*k,(y+4)*k,k,k);return `<img src="${c.toDataURL()}" width="${m*k}" height="${m*k}" alt="">`}catch(e){return ''}
 }
 function lbPoste(p,i,W){
   const g=i.g.find(x=>x.id===p.gid),d=p.dg||{},h=horaires(d).map(x=>x.replace('h',':'));
@@ -2643,7 +2643,10 @@ function lbPoste(p,i,W){
   const dmax=d.dmax?fr(num(d.dmax),0)+' min max':'';
   const dgx=[DGT[d.type]||'',d.tfin!==''&&d.tfin!=null?'fin '+deg(d.tfin):'',d.egout?'égouttage '+fr(num(d.egout),0)+' min':''].filter(Boolean).join(' · ');
   const pr=[['Fluide',fl],['Consigne',deg(p.cons)],['Adresse',p.adr],['Régulation',p.regul]].filter(x=>x[1]);
-  const qt=[[p.rep,p.nom].filter(Boolean).join(' '),(deg(p.cons)||'')+(fl?' '+fl:''),h.length?'Degivrage '+h.join(' ')+(d.dmax?' '+fr(num(d.dmax),0)+'min':''):'',S.set.tel||''].filter(Boolean).join('\n');
+  const cut=(x,n)=>x.length>n?x.slice(0,n-1)+'…':x;
+  let ql=[cut([p.rep,p.nom].filter(Boolean).join(' '),32),(deg(p.cons)||'')+(fl?' '+fl:''),h.length?'Degivrage '+h.join(' ')+(d.dmax?' '+fr(num(d.dmax),0)+'min':''):'',S.set.tel||''].filter(Boolean);
+  while(ql.length>1&&unescape(encodeURIComponent(ql.join("\n"))).length>130)ql.pop();
+  const qt=ql.join('\n');
   const logo=S.set.logo!==false?`<img src="${LOGO}" alt="">`:'';
   return `<div class="pc${p.type==='neg'?' neg':''}" style="width:${W*8}px"><div class="in">
     <div class="bdg"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23${p.type==='neg'?'1d52c9':'c8161d'}'/%3E%3C/svg%3E" width="10" height="10" alt="">${p.type==='neg'?'Froid négatif':'Froid positif'}</div>
