@@ -2643,10 +2643,6 @@ function lbPoste(p,i,W){
   const dmax=d.dmax?fr(num(d.dmax),0)+' min max':'';
   const dgx=[DGT[d.type]||'',d.tfin!==''&&d.tfin!=null?'fin '+deg(d.tfin):'',d.egout?'égouttage '+fr(num(d.egout),0)+' min':''].filter(Boolean).join(' · ');
   const pr=[['Fluide',fl],['Consigne',deg(p.cons)],['Adresse',p.adr],['Régulation',p.regul]].filter(x=>x[1]);
-  const cut=(x,n)=>x.length>n?x.slice(0,n-1)+'…':x;
-  let ql=[cut([p.rep,p.nom].filter(Boolean).join(' '),32),(deg(p.cons)||'')+(fl?' '+fl:''),h.length?'Degivrage '+h.join(' ')+(d.dmax?' '+fr(num(d.dmax),0)+'min':''):'',S.set.tel||''].filter(Boolean);
-  while(ql.length>1&&unescape(encodeURIComponent(ql.join("\n"))).length>130)ql.pop();
-  const qt=ql.join('\n');
   const logo=S.set.logo!==false?`<img src="${LOGO}" alt="">`:'';
   return `<div class="pc${p.type==='neg'?' neg':''}" style="width:${W*8}px"><div class="in">
     <div class="bdg"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23${p.type==='neg'?'1d52c9':'c8161d'}'/%3E%3C/svg%3E" width="10" height="10" alt="">${p.type==='neg'?'Froid négatif':'Froid positif'}</div>
@@ -2655,7 +2651,6 @@ function lbPoste(p,i,W){
     ${dgx?`<div class="dgx">${esc(dgx)}</div>`:''}
     ${pr.length?`<div class="st">Paramètres techniques</div>${pr.map(([k,v])=>`<div class="pr"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}`:''}
     ${p.notes?`<div class="nt">${esc(p.notes)}</div>`:''}
-    <div class="qr"><div class="q">${qrImg(qt)}</div><small>Fiche du poste</small></div>
   </div><div class="ft">${logo}<b>${esc(S.set.inst||'THTM Réfrigération')}</b><em>${p.date?'Posé le '+esc(fdate(p.date)):''}${S.set.tel?'<br>'+esc(S.set.tel):''}</em></div></div>`;
 }
 
