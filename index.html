@@ -2876,6 +2876,9 @@ try{
     if(Test-Path -LiteralPath $lf){Rel ((Get-Content -LiteralPath $lf -Raw).Trim());Remove-Item -LiteralPath $lf -Force;Start-Sleep -Milliseconds 1500;$s0=St $ns}
     if((V $s0 'print_state') -ne 'IDLE'){Write-Output ('ERR Imprimante occupée ('+(V $s0 'print_state')+' / '+(V $s0 'print_job_stage')+') : un travail précédent est bloqué. Éteignez la VC-500W 10 s, rallumez-la, puis relancez.');$c.Close();exit 6}
   }
+  Q $ns ('<read>'+$nl+'<path>/config.xml</path>'+$nl+'</read>');$cf=ReadVC $ns '</config>' 5000
+  if($cf.Contains('<model_name>') -and -not $cf.Contains('<media_features>')){Write-Output 'ERR Aucune cassette détectée : enfoncez la cassette jusqu au déclic, fermez le capot, attendez que le voyant soit fixe puis relancez.';$c.Close();exit 7
+  }
   $k=0
   Q $ns ('<lock>'+$nl+'<op>set</op>'+$nl+'<page_count>-1</page_count>'+$nl+'<job_timeout>99</job_timeout>'+$nl+'</lock>')
   $la=ReadVC $ns '</status>' 6000
