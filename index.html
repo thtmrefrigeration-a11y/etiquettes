@@ -57,6 +57,7 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 .f.w2{grid-column:span 2}.f.wf{grid-column:1/-1}
 @media(max-width:420px){.f.w2{grid-column:1/-1}}
 .f label{font-size:13px;color:var(--mute);font-weight:500}
+.f .hint{display:block;font-size:13px;color:#0f8f72;font-weight:600;margin-top:4px}
 .f input,.f select,.f textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:light-dark(#fafafa,#16181a);font-size:16px;width:100%}
 .f textarea{min-height:64px;resize:vertical}
 .f .ck{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}
@@ -2631,6 +2632,7 @@ function lbGroupe(g,i,W){
     <div class="ctl">${ctl}</div>
     ${g.marque||g.modele?`<div class="row"><span>Marque / modèle</span><em>${esc([g.marque,g.modele].filter(Boolean).join(' '))}</em></div>`:''}
     <div class="row"><span>N° de série</span><em>${esc(g.serie||'—')}</em></div>
+    ${g.disj?`<div class="row"><span>Disjoncteur</span><em>${esc(g.disj)}</em></div>`:''}
     <div class="row"><span>Mise en service</span><em>${esc(fdate(g.mes)||'—')}</em></div>
     ${i.client||i.site?`<div class="row"><span>Site</span><em>${esc([i.client,i.site].filter(Boolean).join(' – '))}</em></div>`:''}
     ${g.notes?`<div class="nt">${esc(g.notes)}</div>`:''}
@@ -2643,6 +2645,10 @@ function qrImg(t){
   // module = 4 px = 0,5 mm imprimé, zone blanche de 4 modules, texte limité (version ≤ 6)
   try{let b=unescape(encodeURIComponent(t));if(b.length>130)b=b.slice(0,130);const q=qrcode(0,'L');q.addData(b);q.make();const n=q.getModuleCount(),m=n+8,k=4,c=document.createElement('canvas');c.width=c.height=m*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*k,(y+4)*k,k,k);return `<img src="${c.toDataURL()}" width="${m*k}" height="${m*k}" alt="">`}catch(e){return ''}
 }
+const hasV=v=>v!==''&&v!=null;
+function consList(x){return (x.type==='mix'?[x.consP,x.consN]:x.type==='clim'?[x.cons,x.consC]:[x.cons]).filter(hasV)}
+function alSeuil(x,w){const k=w==='H'?x.alHT:x.alBT;if(!hasV(k))return'';const d=Math.abs(num(k))*(w==='H'?1:-1);return consList(x).map(c=>deg(Math.round((num(c)+d)*10)/10)).join(' / ')}
+function alHint(x,w){const t=alSeuil(x,w);return t?'Seuil réel : '+t:''}
 function consTxt(x){return x.type==='mix'?[deg(x.consP),deg(x.consN)].filter(Boolean).join(' / '):x.type==='clim'?[deg(x.cons),x.consC!==''&&x.consC!=null?deg(x.consC)+' chaud':''].filter(Boolean).join(' / '):deg(x.cons)}
 function lbPoste(p,i,W){
   const g=i.g.find(x=>x.id===p.gid),d=p.dg||{},h=horaires(d).map(x=>x.replace('h',':'));
@@ -2650,16 +2656,16 @@ function lbPoste(p,i,W){
   const dmax=d.dmax?fr(num(d.dmax),0)+' min max':'';
   const dgx=[DGT[d.type]||'',d.tfin!==''&&d.tfin!=null?'fin '+deg(d.tfin):'',d.egout?'égouttage '+fr(num(d.egout),0)+' min':''].filter(Boolean).join(' · ');
   const plage=p.type==='mix'&&(p.tMin!==''&&p.tMin!=null||p.tMax!==''&&p.tMax!=null)?[p.tMin!==''&&p.tMin!=null?(num(p.tMin)>0?'+':'')+fr(num(p.tMin),1):'?',p.tMax!==''&&p.tMax!=null?deg(p.tMax):'? °C'].join(' à '):'';
-  const pr=[['Fluide',fl],...(p.type==='mix'?[['Consigne positive',deg(p.consP)],['Consigne négative',deg(p.consN)]]:p.type==='clim'?[['Consigne froid',deg(p.cons)],['Consigne chaud',deg(p.consC)]]:[['Consigne',deg(p.cons)]]),['Plage d\'application',plage],['Consigne HR',p.hr&&p.hrC!==''&&p.hrC!=null?fr(num(p.hrC),0)+' % HR':''],['Alarmes HR',p.hr&&(p.hrH||p.hrB)?[p.hrB?fr(num(p.hrB),0):'–',p.hrH?fr(num(p.hrH),0):'–'].join(' / ')+' % HR':''],['Adresse',p.adr],['Régulation',p.regul]].filter(x=>x[1]);
-  const al=(p.alHT!==''&&p.alHT!=null)||(p.alBT!==''&&p.alBT!=null)?[p.alHT!==''&&p.alHT!=null?'+'+fr(Math.abs(num(p.alHT)),1)+' K':'',p.alBT!==''&&p.alBT!=null?'−'+fr(Math.abs(num(p.alBT)),1)+' K':''].filter(Boolean).join(' / ')+(p.alRet?' · '+fr(num(p.alRet),0)+' min':''):'';
-  if(al)pr.splice(pr.findIndex(x=>x[0]==='Adresse')<0?pr.length:pr.findIndex(x=>x[0]==='Adresse'),0,['Alarmes T°',al]);
+  const pr=[['Fluide',fl],...(p.type==='mix'?[['Consigne positive',deg(p.consP)],['Consigne négative',deg(p.consN)]]:p.type==='clim'?[['Consigne froid',deg(p.cons)],['Consigne chaud',deg(p.consC)]]:[['Consigne',deg(p.cons)]]),['Plage d\'application',plage],['Consigne HR',p.hr&&p.hrC!==''&&p.hrC!=null?fr(num(p.hrC),0)+' % HR':''],['Alarmes HR',p.hr&&(p.hrH||p.hrB)?[p.hrB?fr(num(p.hrB),0):'–',p.hrH?fr(num(p.hrH),0):'–'].join(' / ')+' % HR':''],['Adresse',p.adr],['Disjoncteur',p.disj],['Régulation',p.regul]].filter(x=>x[1]);
+  const al=[hasV(p.alHT)?['Alarme HA · +'+fr(Math.abs(num(p.alHT)),1)+' K',alSeuil(p,'H')||'+'+fr(Math.abs(num(p.alHT)),1)+' K']:null,hasV(p.alBT)?['Alarme LA · −'+fr(Math.abs(num(p.alBT)),1)+' K',alSeuil(p,'B')||'−'+fr(Math.abs(num(p.alBT)),1)+' K']:null,(hasV(p.alHT)||hasV(p.alBT))&&p.alRet?['Retard alarme',fr(num(p.alRet),0)+' min']:null].filter(Boolean);
+  if(al.length)pr.splice(pr.findIndex(x=>x[0]==='Adresse')<0?pr.length:pr.findIndex(x=>x[0]==='Adresse'),0,...al);
   const logo=S.set.logo!==false?`<img src="${LOGO}" alt="">`:'';
   return `<div class="pc${p.type==='neg'?' neg':p.type==='mix'?' mix':p.type==='clim'?' clim':''}" style="width:${W*8}px"><div class="in">
     <div class="bdg">${(p.type==='mix'?['c8161d','1d52c9']:[p.type==='neg'?'1d52c9':p.type==='clim'?'0f8f72':'c8161d']).map(c=>`<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23${c}'/%3E%3C/svg%3E" width="10" height="10" alt="">`).join('')}${p.type==='neg'?'Froid négatif':p.type==='mix'?'Froid positif / négatif':p.type==='clim'?'Climatisation':'Froid positif'}</div>
     <div class="id"><div class="rep">${esc(p.rep||'—')}</div><div class="nom">${esc(p.nom)}${p.local?'<br>'+esc(p.local):''}</div></div>
     ${h.length?`<div class="st">Dégivrages journaliers</div><div class="tg">${h.map(x=>`<div class="tl">${dmax?`<small>${esc(dmax)}</small>`:''}<b>${esc(x)}</b></div>`).join('')}</div>`:''}
     ${dgx&&h.length?`<div class="dgx">${esc(dgx)}</div>`:''}
-    ${pr.length?`<div class="st">Paramètres techniques</div>${pr.map(([k,v])=>`<div class="pr"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}`:''}
+    ${pr.length?`<div class="st">Paramètres techniques</div>${pr.map(([k,v])=>`<div class="pr"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}`:''}
     ${p.notes?`<div class="nt">${esc(p.notes)}</div>`:''}
   </div><div class="ft">${logo}<b>${esc(S.set.inst||'THTM Réfrigération')}</b><em>${p.date?'Posé le '+esc(fdate(p.date)):''}${S.set.tel?'<br>'+esc(S.set.tel):''}</em></div></div>`;
 }
@@ -2667,14 +2673,14 @@ function lbPoste(p,i,W){
 // ---------- Formulaires ----------
 const F=(k,l,o={})=>({k,l,...o});
 const GF=[
- {h:'Identification',f:[F('rep','Repère'),F('des','Désignation (titre en haut)',{w:2,ph:'ex. Groupe de condensation vitrines positives',dl:['Groupe de condensation vitrines positives','Groupe de condensation vitrines négatives','Groupe de condensation chambre froide positive','Groupe de condensation chambre froide négative','Groupe de condensation laboratoire','Centrale positive','Centrale négative','Groupe de condensation cave à vin','Groupe de condensation fabrique de glace']}),F('marque','Marque'),F('modele','Modèle'),F('serie','N° de série'),F('mes','Date de mise en service',{t:'date'})]},
+ {h:'Identification',f:[F('rep','Repère'),F('des','Désignation (titre en haut)',{w:2,ph:'ex. Groupe de condensation vitrines positives',dl:['Groupe de condensation vitrines positives','Groupe de condensation vitrines négatives','Groupe de condensation chambre froide positive','Groupe de condensation chambre froide négative','Groupe de condensation laboratoire','Centrale positive','Centrale négative','Groupe de condensation cave à vin','Groupe de condensation fabrique de glace']}),F('marque','Marque'),F('modele','Modèle'),F('serie','N° de série'),F('disj','Repère disjoncteur',{ph:'ex. Q12 · TD1'}),F('mes','Date de mise en service',{t:'date'})]},
  {h:'Fluide et charge',f:[F('fl','Fluide',{t:'sel',o:FL.map(f=>[f[0],f[0]==='Autre'?'Autre…':f[0]+' · PRG '+fr(f[1],3)])}),F('flN','Nom du fluide',{if:g=>g.fl==='Autre'}),F('gwp','PRG',{n:1,if:g=>g.fl==='Autre'}),F('an','Classement',{t:'sel',o:[['I','HFC (Annexe I, t éq. CO2)'],['II','HFO (Annexe II, kg)'],['N','Non fluoré']],if:g=>g.fl==='Autre'}),F('cls','Classe sécurité',{t:'sel',o:['A1','A2L','A2','A3','B2L'].map(x=>[x,x]),if:g=>g.fl==='Autre'}),F('kgU','Charge usine (kg)',{n:1}),F('kgC','Complément sur site (kg)',{n:1}),F('herm','Hermétiquement scellé',{t:'ck'}),F('det','Détection permanente de fuites',{t:'ck'}),F('ctl','Dernier contrôle d\'étanchéité',{t:'date'})]},
  {h:'Mention libre',f:[F('notes','Texte ajouté en bas de l\'étiquette',{t:'ta',w:'f'})]}];
 const PF=[
  {h:'Poste',f:[F('rep','Repère'),F('nom','Désignation',{w:2}),F('local','Local / zone'),F('type','Type',{t:'sel',o:[['pos','Froid positif'],['neg','Froid négatif'],['mix','Réversible positif / négatif'],['clim','Climatisation']]}),F('tMin','Plage d\'application mini (°C)',{n:1,if:p=>p.type==='mix'}),F('tMax','Plage d\'application maxi (°C)',{n:1,if:p=>p.type==='mix'}),F('hr','Humidité contrôlée',{t:'ck'}),F('hrC','Consigne HR (%)',{n:1,if:p=>!!p.hr}),F('hrH','Alarme HR haute (%)',{n:1,if:p=>!!p.hr}),F('hrB','Alarme HR basse (%)',{n:1,if:p=>!!p.hr}),F('cons','Consigne (°C)',{n:1,if:p=>p.type!=='mix'&&p.type!=='clim'}),F('cons','Consigne froid (°C)',{n:1,if:p=>p.type==='clim'}),F('consC','Consigne chaud (°C, si réversible)',{n:1,if:p=>p.type==='clim'}),F('consP','Consigne positive (°C)',{n:1,if:p=>p.type==='mix'}),F('consN','Consigne négative (°C)',{n:1,if:p=>p.type==='mix'}),F('diff','Différentiel (K)',{n:1}),F('gid','Groupe raccordé',{t:'sel',o:()=>[['','—'],...I().g.map(g=>[g.id,(g.rep||'?')+' · '+g.fl])]})]},
- {h:'Équipement',f:[F('regul','Régulateur',{ph:'ex. CAREL MPXpro',dl:['CAREL MPXpro','CAREL MPXone','CAREL UltraCella','CAREL ir33','Eliwell iCOOL','Eliwell Free Smart','Eliwell EWPlus','Dixell XR','Dixell XH','Danfoss AK-CC55','Danfoss ERC']}),F('adr','Adresse réseau',{ph:'ex. 01 · RS485 01'}),F('evap','Évaporateur'),F('puiss','Puissance (kW)',{n:1}),F('det','Détendeur',{t:'sel',o:['Thermostatique','Électronique','Capillaire','Pressostatique'].map(x=>[x,x])}),F('orif','Orifice'),F('ev','Électrovanne')]},
+ {h:'Équipement',f:[F('regul','Régulateur',{ph:'ex. CAREL MPXpro',dl:['CAREL MPXpro','CAREL MPXone','CAREL UltraCella','CAREL ir33','Eliwell iCOOL','Eliwell Free Smart','Eliwell EWPlus','Dixell XR','Dixell XH','Danfoss AK-CC55','Danfoss ERC']}),F('adr','Adresse réseau',{ph:'ex. 01 · RS485 01'}),F('disj','Repère disjoncteur',{ph:'ex. Q12 · TD1'}),F('evap','Évaporateur'),F('puiss','Puissance (kW)',{n:1}),F('det','Détendeur',{t:'sel',o:['Thermostatique','Électronique','Capillaire','Pressostatique'].map(x=>[x,x])}),F('orif','Orifice'),F('ev','Électrovanne')]},
  {h:'Dégivrage',f:[F('dg.type','Type',{t:'sel',o:Object.entries(DGT)}),F('dg.nb','Nombre par jour',{n:1}),F('dg.h0','Premier dégivrage (hh:mm)',{t:'time'}),F('dg.hor','Horaires manuels (remplacent le calcul)',{w:2,ph:'ex. 02h00 08h00 14h00 20h00'}),F('dg.dmax','Durée max (min)',{n:1}),F('dg.tfin','T° fin (°C)',{n:1}),F('dg.egout','Égouttage (min)',{n:1}),F('dg.vent','Ventilateurs',{t:'sel',o:Object.entries(VENT)}),F('dg.vret','Retard ventilateurs (min)',{n:1}),F('dg.vtemp','Redémarrage ventilateurs sous (°C)',{n:1})]},
- {h:'Alarmes et intervention',f:[F('alHT','Écart alarme haute (K, + au-dessus de la consigne)',{n:1}),F('alBT','Écart alarme basse (K, − sous la consigne)',{n:1}),F('alRet','Retard alarme (min)',{n:1}),F('date','Date de réglage',{t:'date'}),F('tech','Technicien'),F('notes','Mention libre',{t:'ta',w:'f'})]}];
+ {h:'Alarmes et intervention',f:[F('alHT','Alarme HA (écart en K au-dessus de la consigne)',{n:1,hint:'H'}),F('alBT','Alarme LA (écart en K sous la consigne)',{n:1,hint:'B'}),F('alRet','Retard alarme (min)',{n:1}),F('date','Date de réglage',{t:'date'}),F('tech','Technicien'),F('notes','Mention libre',{t:'ta',w:'f'})]}];
 const IF=[{h:'Client et site',f:[F('client','Client',{w:2}),F('site','Site / magasin',{w:2}),F('adr','Adresse',{w:'f'}),F('contact','Contact')]}];
 const SF=[{h:'Installateur (repris sur toutes les étiquettes)',f:[F('inst','Raison sociale',{w:2}),F('att','N° attestation de capacité'),F('tel','Téléphone'),F('logo','Logo et nom THTM Réfrigération en couleurs',{t:'ck',w:2}),F('cut','Coupe après impression (Wi-Fi)',{t:'sel',o:[['full','Coupe complète'],['half','Prédécoupe'],['none','Pas de coupe']]})]}];
 
@@ -2689,7 +2695,7 @@ function form(defs,obj,scope){
     if(f.t==='sel'){const o=typeof f.o==='function'?f.o():f.o;inp=`<select ${a}>${o.map(([x,y])=>`<option value="${esc(x)}"${String(v??'')===String(x)?' selected':''}>${esc(y)}</option>`).join('')}</select>`}
     else if(f.t==='ta')inp=`<textarea ${a}>${esc(v)}</textarea>`;
     else inp=`<input ${a} type="${f.t||'text'}"${f.n?' inputmode="decimal"':''}${f.ph?` placeholder="${esc(f.ph)}"`:''}${f.dl?` list="${id}-dl"`:''} value="${esc(v)}">${f.dl?`<datalist id="${id}-dl">${f.dl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`:''}`;
-    return `<div class="${cl}"><label for="${id}">${esc(f.l)}</label>${inp}</div>`}).join('')}</div></div>`).join('');
+    return `<div class="${cl}"><label for="${id}">${esc(f.l)}</label>${inp}${f.hint?`<small class="hint" data-hint="${f.hint}">${esc(alHint(obj,f.hint))}</small>`:''}</div>`}).join('')}</div></div>`).join('');
 }
 
 // ---------- Vues ----------
@@ -2914,12 +2920,11 @@ try{
 `;
 const PSS=String.raw`$ErrorActionPreference='SilentlyContinue'
 $nl=[string][char]10
-$cfg=Get-NetIPConfiguration | Where-Object {$_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up'} | Select-Object -First 1
-$me=($cfg.IPv4Address | Select-Object -First 1).IPAddress
-if(-not $me){Write-Output 'ERR Pas de réseau';exit 1}
-$pre=$me.Substring(0,$me.LastIndexOf('.'))
+$mes=@(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -notmatch '^(127|169\.254)\.' -and $_.PrefixOrigin -ne 'WellKnown'} | ForEach-Object {$_.IPAddress})
+if(-not $mes){Write-Output 'ERR Pas de réseau';exit 1}
 $cs=@()
-foreach($i in 1..254){$ip=$pre+'.'+$i;if($ip -eq $me){continue};$c=New-Object Net.Sockets.TcpClient;$ar=$c.BeginConnect($ip,9100,$null,$null);$cs+=,@($ip,$c,$ar)}
+foreach($me in $mes){$pre=$me.Substring(0,$me.LastIndexOf('.'))
+foreach($i in 1..254){$ip=$pre+'.'+$i;if($mes -contains $ip){continue};$c=New-Object Net.Sockets.TcpClient;$ar=$c.BeginConnect($ip,9100,$null,$null);$cs+=,@($ip,$c,$ar)}}
 Start-Sleep -Milliseconds 1500
 foreach($x in $cs){
   $c=$x[1]
@@ -2943,7 +2948,7 @@ function dpHtml(){
     const pm=S.set.pm||'wifi';
     return `<h3>Impression directe<span>sans passer par le logiciel Brother</span></h3><div class="grid">
     <div class="f"><label for="pm">Liaison</label><select id="pm"><option value="wifi"${pm==='wifi'?' selected':''}>Wi-Fi direct VC-500W</option><option value="usb"${pm==='usb'?' selected':''}>Pilote Windows (USB)</option></select></div>
-    ${pm==='wifi'?`<div class="f"><label for="ip">Adresse IP de la VC-500W</label><input id="ip" inputmode="decimal" value="${esc(S.set.ip||'')}" placeholder="ex. 192.168.1.50"></div><div class="f"><label>&nbsp;</label><button class="btn" id="ptest">Tester la liaison</button></div><div class="f"><label>&nbsp;</label><button class="btn" id="pscan">Rechercher l'imprimante</button></div>`
+    ${pm==='wifi'?`<div class="f"><label for="ip">Adresse IP de la VC-500W (trouvée automatiquement)</label><input id="ip" inputmode="decimal" value="${esc(S.set.ip||'')}" placeholder="ex. 192.168.1.50"></div><div class="f"><label>&nbsp;</label><button class="btn" id="ptest">Tester la liaison</button></div><div class="f"><label>&nbsp;</label><button class="btn" id="pscan">Rechercher l'imprimante</button></div>`
     :`<div class="f w2"><label for="prn">Imprimante</label><select id="prn">${printers.map(n=>`<option${n===S.set.prn?' selected':''}>${esc(n)}</option>`).join('')}</select></div>`}</div>
     <p class="note" id="pst">${pm==='wifi'?'Envoi direct en Wi-Fi, comme l\'app du téléphone : le PC et l\'imprimante doivent être sur le même réseau.':'Passe par le pilote Windows et sa file d\'attente.'}</p>`;
   }
@@ -2961,8 +2966,8 @@ async function loadPrinters(){
     if(!printers.includes(S.set.prn))S.set.prn=printers.find(n=>/VC-500W/i.test(n))||printers[0]||'';
   }catch(e){printers=[]}
   if(/^BRW/i.test(S.set.ip||'')){S.set.ip='';touch('set')}
-  if(!S.set.ip&&(S.set.pm||'wifi')==='wifi')scanWifi();
   dpRefresh();
+  if((S.set.pm||'wifi')==='wifi')autoIp();
 }
 async function dpInit(){
   try{
@@ -3031,25 +3036,47 @@ async function printList(list){
     const sc=wifi?'wifi.ps1':'print.ps1';
     await dk.fs.writeFile(dir+'\\'+sc,'\ufeff'+(wifi?PSW:PS1),'utf8');
     const r=await dk.childProcess.exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${dir}\\${sc}" -list "${dir}\\job.txt"`,{timeout:60000+list.length*160000});
-    const out=(r.stdout||'')+(r.stderr||'');
-    if(/^OK/m.test(out))toast(list.length+' étiquette(s) envoyée(s) à '+prn);
+    let out=(r.stdout||'')+(r.stderr||''),to=prn;
+    if(wifi&&/injoignable/.test(out)){
+      toast('VC-500W injoignable sur '+prn+' : recherche sur le réseau…');
+      const nip=await scanWifi();
+      if(nip&&nip!==prn){to=nip;lines[0]=nip+'|'+(S.set.cut||'full');await dk.fs.writeFile(dir+'\\job.txt','\ufeff'+lines.join('\r\n'),'utf8');
+        const r2=await dk.childProcess.exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${dir}\\${sc}" -list "${dir}\\job.txt"`,{timeout:60000+list.length*160000});out=(r2.stdout||'')+(r2.stderr||'')}
+      else if(!nip)out='ERR VC-500W introuvable sur le réseau du PC : connectez-la au même Wi-Fi (app Brother), puis Imprimante > Rechercher l\'imprimante.'
+    }
+    if(/^OK/m.test(out))toast(list.length+' étiquette(s) envoyée(s) à '+to+(to!==prn?' (nouvelle IP)':''));
     else toast('Échec impression : '+(out.split(/\r?\n/).find(l=>/ERR|Exception|error/i.test(l))||out).slice(0,140));
   }catch(e){toast('Échec impression : '+String(e&&e.message||e).slice(0,140))}
   busy=false;
 }
 let scanning=false;
 async function scanWifi(){
-  if(scanning||!dk||!dk.childProcess)return;scanning=true;
+  if(scanning||!dk||!dk.childProcess)return null;scanning=true;let found=null;
   const o=()=>$('#pst');if(o())o().textContent='Recherche de la VC-500W sur le réseau (10 s)…';
   try{
     const dir=(await dk.os.tmpdir()).replace(/[\\/]$/,'')+'\\thtm-etiquettes';await dk.fs.mkdir(dir,{recursive:true});
     await dk.fs.writeFile(dir+'\\scan.ps1','\ufeff'+PSS,'utf8');
     const r=await dk.childProcess.exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${dir}\\scan.ps1"`,{timeout:60000});
     const m=/FOUND\s+([\d.]+)/.exec(r.stdout||'');
-    if(m){S.set.ip=m[1];touch('set');dpRefresh();if(o())o().textContent='VC-500W trouvée : '+m[1]}
+    if(m){found=m[1];S.set.ip=m[1];touch('set');dpRefresh();if(o())o().textContent='VC-500W trouvée : '+m[1]}
     else if(o())o().textContent='Aucune VC-500W trouvée sur ce réseau : vérifiez que le PC et l\'imprimante sont sur le même Wi-Fi.';
   }catch(e){if(o())o().textContent='Recherche impossible : '+String(e&&e.message||e).slice(0,140)}
-  scanning=false;
+  scanning=false;return found;
+}
+async function wifiAlive(ip){
+  if(!/^[\w.-]+$/.test(ip||''))return false;
+  try{
+    const dir=(await dk.os.tmpdir()).replace(/[\\/]$/,'')+'\\thtm-etiquettes';await dk.fs.mkdir(dir,{recursive:true});
+    await dk.fs.writeFile(dir+'\\ping.txt','\ufeff'+ip,'utf8');await dk.fs.writeFile(dir+'\\wifi.ps1','\ufeff'+PSW,'utf8');
+    const r=await dk.childProcess.exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${dir}\\wifi.ps1" -list "${dir}\\ping.txt" -status`,{timeout:30000});
+    return /^STATE/m.test((r.stdout||'')+(r.stderr||''));
+  }catch(e){return false}
+}
+async function autoIp(){
+  const o=()=>$('#pst');
+  if(S.set.ip&&await wifiAlive(S.set.ip.trim())){if(o())o().textContent='VC-500W connectée : '+S.set.ip+' (trouvée automatiquement)';return}
+  const n=await scanWifi();
+  if(n&&o())o().textContent='VC-500W trouvée automatiquement : '+n;
 }
 async function testWifi(){
   const ip=(S.set.ip||'').trim(),o=$('#pst');if(!/^[\w.-]+$/.test(ip)){toast('Adresse IP invalide');return}
@@ -3080,6 +3107,7 @@ main.addEventListener('input',e=>{
   touch(s==='s'?'set':'');
   if(e.type==='input'&&(k==='fl'||k==='gid'))return;
   updPreview();
+  if(s==='p')document.querySelectorAll('[data-hint]').forEach(h=>h.textContent=alHint(o,h.dataset.hint));
   if(s==='i'||s==='g'||s==='p'){renderBar();const ch=document.querySelector(`.chip[aria-pressed=true] `);if(ch&&(k==='rep'||k==='fl'||k==='nom'||k.startsWith('kg')||k==='cons'||k==='consP'||k==='consN'||k==='consC'||k==='dg.nb')){const r=s==='g'?fgas(o):null;ch.innerHTML=s==='g'?`${esc(o.rep||'?')} · ${esc(o.fl)}<small>${esc(fr(r.kg))} kg · ${esc(fr(r.t,1))} t éq. CO2</small>`:`${esc(o.rep||'?')} · ${esc(o.nom)}<small>${esc(consTxt(o))} · ${esc(String(Math.round(num(o.dg.nb))))} dég./j</small>`}}
 });
 main.addEventListener('change',e=>{
