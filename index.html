@@ -38,7 +38,7 @@ button{cursor:pointer}
 .btn.del{color:var(--acc2)}
 .btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tab:focus-visible,.chip:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .tabs{display:flex;gap:4px;margin:20px max(4vw,16px) 0;border-bottom:2px solid var(--ink);overflow-x:auto}
-.tab{min-height:44px;padding:8px 18px;border:0;background:none;font:600 18px "Barlow Condensed",sans-serif;color:var(--mute);border-radius:8px 8px 0 0;white-space:nowrap}
+.tab{min-height:44px;padding:8px 18px;border:0;background:none;font:600 18px "Barlow Condensed",sans-serif;color:var(--mute);border-radius:8px 8px 0 0;white-space:nowrap;flex:none}
 .tab[aria-selected=true]{background:var(--ink);color:var(--bg)}
 .tab b{font-weight:600;opacity:.7;margin-left:6px}
 main{padding:20px max(4vw,16px) 48px;max-width:1500px}
@@ -53,6 +53,7 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 .card h3{font-size:18px;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .card h3 span{font:500 13px Barlow,sans-serif;color:var(--mute)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px 14px}
+#dp .grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}#dp .btn{white-space:nowrap}
 .f{display:flex;flex-direction:column;gap:4px}
 .f.w2{grid-column:span 2}.f.wf{grid-column:1/-1}
 @media(max-width:420px){.f.w2{grid-column:1/-1}}
@@ -181,6 +182,7 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
   <button class="tab" role="tab" data-t="grp">Groupes <b id="ng"></b></button>
   <button class="tab" role="tab" data-t="pst">Postes froids <b id="np"></b></button>
   <button class="tab" role="tab" data-t="prt">Impression</button>
+  <button class="tab" role="tab" data-t="imp" hidden>Imprimante (IP)</button>
 </nav>
 
 <main id="main"></main>
@@ -2740,6 +2742,7 @@ function renderMain(){
     ${pv(lbPoste(p,i,S.set.fmt),`<span id="dim">Aperçu</span><span>${fmtSel()}</span>`)}</div>`;
     return;
   }
+  if(S.tab==='imp'){main.innerHTML=`<div class="card" id="dp">${dpHtml()}</div>`;return}
   // impression
   const items=[...i.g.map(g=>({k:'g',o:g,t:(g.rep||'?')+' · étiquette groupe',s:g.fl+' · '+fr(fgas(g).t,1)+' t éq. CO2'})),...i.p.map(p=>({k:'p',o:p,t:(p.rep||'?')+' · fiche poste',s:[p.nom,consTxt(p)].filter(Boolean).join(' · ')}))];
   main.innerHTML=`<div class="card"><h3>Étiquettes de l'installation<span>${esc(i.client||'sans nom')}</span></h3>
@@ -2747,7 +2750,6 @@ function renderMain(){
   <div class="acts"><span style="align-self:center">Format</span>${fmtSel()}</div>
   <div class="acts"><button class="btn pri" id="allprint">Imprimer la sélection</button><button class="btn" id="allpdf">PDF : une étiquette par page</button><button class="btn" id="allpng">Images PNG</button></div>
   <p class="note">En longueur auto : longueur exacte de l'étiquette en Wi-Fi ; avec le pilote USB, plus petit format qui la contient (50 × 75, 88 ou 125 mm). 300 dpi.</p></div>
-  <div class="card" id="dp">${dpHtml()}</div>
   <div class="out" id="out"></div>`;
 }
 function calc(g){
@@ -2977,6 +2979,7 @@ async function dpInit(){
   try{
     if(!window.claude)return;
     dk=await claude.use('desktop');if(!dk)return;
+    const ti=document.querySelector('.tab[data-t=imp]');if(ti)ti.hidden=false;
     if(dk.app&&dk.app.dock)dk.app.dock.setIcon(icon()).catch(()=>{});
     if(dk.childProcess){
       const s=await dk.permissions.state('full-access');
@@ -3020,12 +3023,12 @@ async function shareList(list){
 async function printList(list){
   if(!window.claude)return shareList(list);
   if(dkState!=='full'&&dl&&dkState!=='ask'&&dkState!=='denied')return shareList(list);
-  if(dkState!=='full'){S.tab='prt';renderAll();toast(dkState==='ask'?'Autorisez d\'abord l\'impression directe':'Impression directe : installez l\'app (voir ci-dessous)');return}
+  if(dkState!=='full'){S.tab='imp';renderAll();toast(dkState==='ask'?'Autorisez d\'abord l\'impression directe':'Impression directe : installez l\'app (voir ci-dessous)');return}
   if(busy)return;
   if(!window.html2canvas){toast('Bibliothèques encore en chargement, réessayez');return}
   const wifi=(S.set.pm||'wifi')==='wifi';
   const prn=wifi?(S.set.ip||'').trim():S.set.prn;
-  if(!prn||!(wifi?/^[\w.-]+$/.test(prn):!/["\r\n]/.test(prn))){toast(wifi?'Renseignez l\'adresse IP de la VC-500W':'Choisissez une imprimante');S.tab='prt';renderAll();return}
+  if(!prn||!(wifi?/^[\w.-]+$/.test(prn):!/["\r\n]/.test(prn))){toast(wifi?'Renseignez l\'adresse IP de la VC-500W':'Choisissez une imprimante');S.tab='imp';renderAll();return}
   busy=true;toast('Préparation de '+list.length+' étiquette(s)…');
   try{
     const dir=(await dk.os.tmpdir()).replace(/[\\/]$/,'')+'\\thtm-etiquettes';
