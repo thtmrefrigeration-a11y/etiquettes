@@ -74,7 +74,8 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 .pvh .btn{min-height:36px;padding:4px 12px;font-size:14px}
 .pv.off{position:static}
 @media(max-width:900px){.pv{position:static}.pv .stage{max-height:none}}
-.pv .stage{background:light-dark(#d6d8db,#0d0e10);border-radius:12px;padding:20px;display:flex;justify-content:center;overflow:auto;max-height:calc(100vh - 140px)}
+.pv .stage{background:light-dark(#d6d8db,#0d0e10);border-radius:12px;padding:20px;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;max-height:calc(100vh - 150px)}
+.pv .stage>*{flex:none}
 .pv .meta{font-size:13px;color:var(--mute);margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 .prt{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
@@ -2761,7 +2762,9 @@ function updPreview(){
   if(S.tab==='pst'){const p=i.p.find(x=>x.id===S.sp);if(p)st.innerHTML=lbPoste(p,i,S.set.fmt)}
   dim();
 }
-function dim(){const st=$('#stage'),d=$('#dim');if(!st||!d||!st.firstElementChild)return;const h=st.firstElementChild.offsetHeight/8,L=lenFor(h);d.textContent=`Contenu ${Math.round(h)} mm → étiquette ${S.set.fmt} × ${String(L).replace('.',',')} mm${h+MB>L+0.5?' (réduite pour tenir)':''}`}
+function fitPv(){const st=$('#stage'),c=st&&st.firstElementChild;if(!c)return 0;c.style.zoom='';const w=c.offsetWidth,h=c.offsetHeight,mh=parseFloat(getComputedStyle(st).maxHeight),z=Math.min(1,(st.clientWidth-40)/w,isFinite(mh)?(mh-40)/h:1);if(z<1)c.style.zoom=z.toFixed(4);return h}
+addEventListener('resize',()=>fitPv());document.fonts.ready.then(()=>fitPv());
+function dim(){const st=$('#stage'),d=$('#dim'),h0=fitPv();if(!st||!d||!st.firstElementChild)return;const h=h0/8,L=lenFor(h);d.textContent=`Contenu ${Math.round(h)} mm → étiquette ${S.set.fmt} × ${String(L).replace('.',',')} mm${h+MB>L+0.5?' (réduite pour tenir)':''}`}
 function renderAll(){renderBar();renderMain()}
 
 // ---------- Export PDF / PNG ----------
@@ -2925,6 +2928,7 @@ if(-not $mes){Write-Output 'ERR Pas de réseau';exit 1}
 $cs=@()
 foreach($me in $mes){$pre=$me.Substring(0,$me.LastIndexOf('.'))
 foreach($i in 1..254){$ip=$pre+'.'+$i;if($mes -contains $ip){continue};$c=New-Object Net.Sockets.TcpClient;$ar=$c.BeginConnect($ip,9100,$null,$null);$cs+=,@($ip,$c,$ar)}}
+foreach($ip in @('192.168.0.1','192.168.118.1')){if(-not ($cs | Where-Object {$_[0] -eq $ip})){$c=New-Object Net.Sockets.TcpClient;$ar=$c.BeginConnect($ip,9100,$null,$null);$cs+=,@($ip,$c,$ar)}}
 Start-Sleep -Milliseconds 1500
 foreach($x in $cs){
   $c=$x[1]
@@ -3042,7 +3046,7 @@ async function printList(list){
       const nip=await scanWifi();
       if(nip&&nip!==prn){to=nip;lines[0]=nip+'|'+(S.set.cut||'full');await dk.fs.writeFile(dir+'\\job.txt','\ufeff'+lines.join('\r\n'),'utf8');
         const r2=await dk.childProcess.exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${dir}\\${sc}" -list "${dir}\\job.txt"`,{timeout:60000+list.length*160000});out=(r2.stdout||'')+(r2.stderr||'')}
-      else if(!nip)out='ERR VC-500W introuvable sur le réseau du PC : connectez-la au même Wi-Fi (app Brother), puis Imprimante > Rechercher l\'imprimante.'
+      else if(!nip)out='ERR VC-500W introuvable : le PC doit être sur le même Wi-Fi que l\'imprimante (le même que le téléphone qui imprime). Changez de Wi-Fi sur le PC puis relancez, l\'IP sera trouvée seule.'
     }
     if(/^OK/m.test(out))toast(list.length+' étiquette(s) envoyée(s) à '+to+(to!==prn?' (nouvelle IP)':''));
     else toast('Échec impression : '+(out.split(/\r?\n/).find(l=>/ERR|Exception|error/i.test(l))||out).slice(0,140));
