@@ -91,6 +91,7 @@ main{padding:20px max(4vw,16px) 48px;max-width:1500px}
 /* ===== Fiche poste « carte » (rouge positif / bleu négatif), 1 mm = 8 px ===== */
 .pc{--a:#c8161d;--b:#7d0d12;--t:rgba(255,255,255,.13);--l:rgba(255,255,255,.38);color:#fff;background:linear-gradient(180deg,var(--a),var(--b));border-radius:12px;overflow:hidden;font-family:"Barlow Condensed",sans-serif;line-height:1.1;flex:none;color-scheme:light}
 .pc.neg{--a:#1d52c9;--b:#0b2560}
+.pc.clim{--a:#0f8f72;--b:#05463a}
 .pc.mix{--b:#3a1030;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.32)),linear-gradient(90deg,#c8161d 50%,#1d52c9 50%)}
 .pc .in{padding:14px 14px 10px}
 .pc .bdg{display:inline-block;background:rgba(255,255,255,.92);color:var(--b);font:800 15px "Barlow Condensed",sans-serif;letter-spacing:.06em;padding:4px 10px 3px;border-radius:5px;text-transform:uppercase}
@@ -2548,7 +2549,7 @@ function horaires(d){
 // ---------- État ----------
 const KEY='thtm-etq-v1';
 const blankG=n=>({id:uid(),rep:'G'+n,des:'Groupe de condensation',marque:'',modele:'',serie:'',fl:'R449A',gwp:'',an:'I',cls:'A1',kgU:'',kgC:'',herm:false,det:false,mes:today(),ctl:'',notes:''});
-const blankP=(n,gid)=>({id:uid(),rep:'P'+n,nom:'Chambre froide',local:'',type:'pos',cons:'2',diff:'2',gid:gid||'',regul:'',adr:'',evap:'',puiss:'',det:'Thermostatique',orif:'',ev:'',dg:{type:'elec',nb:'4',h0:'02:00',hor:'',dmax:'30',tfin:'12',egout:'3',vent:'arr',vret:'2',vtemp:'-5'},alHT:'8',alBT:'-2',alRet:'60',date:today(),tech:'',notes:''});
+const blankP=(n,gid)=>({id:uid(),rep:'P'+n,nom:'Chambre froide',local:'',type:'pos',cons:'2',diff:'2',gid:gid||'',regul:'',adr:'',evap:'',puiss:'',det:'Thermostatique',orif:'',ev:'',dg:{type:'elec',nb:'4',h0:'02:00',hor:'',dmax:'30',tfin:'12',egout:'3',vent:'arr',vret:'2',vtemp:'-5'},alHT:'4',alBT:'4',alRet:'60',date:today(),tech:'',notes:''});
 const blankI=()=>({id:uid(),client:'',site:'',adr:'',contact:'',g:[blankG(1)],p:[],upd:Date.now()});
 let S={set:{inst:'THTM',att:'',tel:'',fmt:50,upd:0},inst:[],cur:'',tab:'grp',sg:'',sp:''};
 try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.inst))S=Object.assign(S,r)}catch(e){}
@@ -2642,19 +2643,22 @@ function qrImg(t){
   // module = 4 px = 0,5 mm imprimé, zone blanche de 4 modules, texte limité (version ≤ 6)
   try{let b=unescape(encodeURIComponent(t));if(b.length>130)b=b.slice(0,130);const q=qrcode(0,'L');q.addData(b);q.make();const n=q.getModuleCount(),m=n+8,k=4,c=document.createElement('canvas');c.width=c.height=m*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))g.fillRect((x+4)*k,(y+4)*k,k,k);return `<img src="${c.toDataURL()}" width="${m*k}" height="${m*k}" alt="">`}catch(e){return ''}
 }
+function consTxt(x){return x.type==='mix'?[deg(x.consP),deg(x.consN)].filter(Boolean).join(' / '):x.type==='clim'?[deg(x.cons),x.consC!==''&&x.consC!=null?deg(x.consC)+' chaud':''].filter(Boolean).join(' / '):deg(x.cons)}
 function lbPoste(p,i,W){
   const g=i.g.find(x=>x.id===p.gid),d=p.dg||{},h=horaires(d).map(x=>x.replace('h',':'));
   const fl=g?(g.fl==='Autre'?(g.flN||''):g.fl):'';
   const dmax=d.dmax?fr(num(d.dmax),0)+' min max':'';
   const dgx=[DGT[d.type]||'',d.tfin!==''&&d.tfin!=null?'fin '+deg(d.tfin):'',d.egout?'égouttage '+fr(num(d.egout),0)+' min':''].filter(Boolean).join(' · ');
   const plage=p.type==='mix'&&(p.tMin!==''&&p.tMin!=null||p.tMax!==''&&p.tMax!=null)?[p.tMin!==''&&p.tMin!=null?(num(p.tMin)>0?'+':'')+fr(num(p.tMin),1):'?',p.tMax!==''&&p.tMax!=null?deg(p.tMax):'? °C'].join(' à '):'';
-  const pr=[['Fluide',fl],['Consigne',deg(p.cons)],['Plage d\'application',plage],['Consigne HR',p.hr&&p.hrC!==''&&p.hrC!=null?fr(num(p.hrC),0)+' % HR':''],['Adresse',p.adr],['Régulation',p.regul]].filter(x=>x[1]);
+  const pr=[['Fluide',fl],...(p.type==='mix'?[['Consigne positive',deg(p.consP)],['Consigne négative',deg(p.consN)]]:p.type==='clim'?[['Consigne froid',deg(p.cons)],['Consigne chaud',deg(p.consC)]]:[['Consigne',deg(p.cons)]]),['Plage d\'application',plage],['Consigne HR',p.hr&&p.hrC!==''&&p.hrC!=null?fr(num(p.hrC),0)+' % HR':''],['Alarmes HR',p.hr&&(p.hrH||p.hrB)?[p.hrB?fr(num(p.hrB),0):'–',p.hrH?fr(num(p.hrH),0):'–'].join(' / ')+' % HR':''],['Adresse',p.adr],['Régulation',p.regul]].filter(x=>x[1]);
+  const al=(p.alHT!==''&&p.alHT!=null)||(p.alBT!==''&&p.alBT!=null)?[p.alHT!==''&&p.alHT!=null?'+'+fr(Math.abs(num(p.alHT)),1)+' K':'',p.alBT!==''&&p.alBT!=null?'−'+fr(Math.abs(num(p.alBT)),1)+' K':''].filter(Boolean).join(' / ')+(p.alRet?' · '+fr(num(p.alRet),0)+' min':''):'';
+  if(al)pr.splice(pr.findIndex(x=>x[0]==='Adresse')<0?pr.length:pr.findIndex(x=>x[0]==='Adresse'),0,['Alarmes T°',al]);
   const logo=S.set.logo!==false?`<img src="${LOGO}" alt="">`:'';
-  return `<div class="pc${p.type==='neg'?' neg':p.type==='mix'?' mix':''}" style="width:${W*8}px"><div class="in">
-    <div class="bdg">${(p.type==='mix'?['c8161d','1d52c9']:[p.type==='neg'?'1d52c9':'c8161d']).map(c=>`<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23${c}'/%3E%3C/svg%3E" width="10" height="10" alt="">`).join('')}${p.type==='neg'?'Froid négatif':p.type==='mix'?'Froid positif / négatif':'Froid positif'}</div>
+  return `<div class="pc${p.type==='neg'?' neg':p.type==='mix'?' mix':p.type==='clim'?' clim':''}" style="width:${W*8}px"><div class="in">
+    <div class="bdg">${(p.type==='mix'?['c8161d','1d52c9']:[p.type==='neg'?'1d52c9':p.type==='clim'?'0f8f72':'c8161d']).map(c=>`<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Ccircle cx='5' cy='5' r='5' fill='%23${c}'/%3E%3C/svg%3E" width="10" height="10" alt="">`).join('')}${p.type==='neg'?'Froid négatif':p.type==='mix'?'Froid positif / négatif':p.type==='clim'?'Climatisation':'Froid positif'}</div>
     <div class="id"><div class="rep">${esc(p.rep||'—')}</div><div class="nom">${esc(p.nom)}${p.local?'<br>'+esc(p.local):''}</div></div>
     ${h.length?`<div class="st">Dégivrages journaliers</div><div class="tg">${h.map(x=>`<div class="tl">${dmax?`<small>${esc(dmax)}</small>`:''}<b>${esc(x)}</b></div>`).join('')}</div>`:''}
-    ${dgx?`<div class="dgx">${esc(dgx)}</div>`:''}
+    ${dgx&&h.length?`<div class="dgx">${esc(dgx)}</div>`:''}
     ${pr.length?`<div class="st">Paramètres techniques</div>${pr.map(([k,v])=>`<div class="pr"><span>${k}</span><b>${esc(v)}</b></div>`).join('')}`:''}
     ${p.notes?`<div class="nt">${esc(p.notes)}</div>`:''}
   </div><div class="ft">${logo}<b>${esc(S.set.inst||'THTM Réfrigération')}</b><em>${p.date?'Posé le '+esc(fdate(p.date)):''}${S.set.tel?'<br>'+esc(S.set.tel):''}</em></div></div>`;
@@ -2667,10 +2671,10 @@ const GF=[
  {h:'Fluide et charge',f:[F('fl','Fluide',{t:'sel',o:FL.map(f=>[f[0],f[0]==='Autre'?'Autre…':f[0]+' · PRG '+fr(f[1],3)])}),F('flN','Nom du fluide',{if:g=>g.fl==='Autre'}),F('gwp','PRG',{n:1,if:g=>g.fl==='Autre'}),F('an','Classement',{t:'sel',o:[['I','HFC (Annexe I, t éq. CO2)'],['II','HFO (Annexe II, kg)'],['N','Non fluoré']],if:g=>g.fl==='Autre'}),F('cls','Classe sécurité',{t:'sel',o:['A1','A2L','A2','A3','B2L'].map(x=>[x,x]),if:g=>g.fl==='Autre'}),F('kgU','Charge usine (kg)',{n:1}),F('kgC','Complément sur site (kg)',{n:1}),F('herm','Hermétiquement scellé',{t:'ck'}),F('det','Détection permanente de fuites',{t:'ck'}),F('ctl','Dernier contrôle d\'étanchéité',{t:'date'})]},
  {h:'Mention libre',f:[F('notes','Texte ajouté en bas de l\'étiquette',{t:'ta',w:'f'})]}];
 const PF=[
- {h:'Poste',f:[F('rep','Repère'),F('nom','Désignation',{w:2}),F('local','Local / zone'),F('type','Type',{t:'sel',o:[['pos','Froid positif'],['neg','Froid négatif'],['mix','Positif / négatif (mixte)']]}),F('tMin','Plage d\'application mini (°C)',{n:1,if:p=>p.type==='mix'}),F('tMax','Plage d\'application maxi (°C)',{n:1,if:p=>p.type==='mix'}),F('hr','Humidité contrôlée',{t:'ck'}),F('hrC','Consigne HR (%)',{n:1,if:p=>!!p.hr}),F('cons','Consigne (°C)',{n:1}),F('diff','Différentiel (K)',{n:1}),F('gid','Groupe raccordé',{t:'sel',o:()=>[['','—'],...I().g.map(g=>[g.id,(g.rep||'?')+' · '+g.fl])]})]},
+ {h:'Poste',f:[F('rep','Repère'),F('nom','Désignation',{w:2}),F('local','Local / zone'),F('type','Type',{t:'sel',o:[['pos','Froid positif'],['neg','Froid négatif'],['mix','Réversible positif / négatif'],['clim','Climatisation']]}),F('tMin','Plage d\'application mini (°C)',{n:1,if:p=>p.type==='mix'}),F('tMax','Plage d\'application maxi (°C)',{n:1,if:p=>p.type==='mix'}),F('hr','Humidité contrôlée',{t:'ck'}),F('hrC','Consigne HR (%)',{n:1,if:p=>!!p.hr}),F('hrH','Alarme HR haute (%)',{n:1,if:p=>!!p.hr}),F('hrB','Alarme HR basse (%)',{n:1,if:p=>!!p.hr}),F('cons','Consigne (°C)',{n:1,if:p=>p.type!=='mix'&&p.type!=='clim'}),F('cons','Consigne froid (°C)',{n:1,if:p=>p.type==='clim'}),F('consC','Consigne chaud (°C, si réversible)',{n:1,if:p=>p.type==='clim'}),F('consP','Consigne positive (°C)',{n:1,if:p=>p.type==='mix'}),F('consN','Consigne négative (°C)',{n:1,if:p=>p.type==='mix'}),F('diff','Différentiel (K)',{n:1}),F('gid','Groupe raccordé',{t:'sel',o:()=>[['','—'],...I().g.map(g=>[g.id,(g.rep||'?')+' · '+g.fl])]})]},
  {h:'Équipement',f:[F('regul','Régulateur',{ph:'ex. CAREL MPXpro',dl:['CAREL MPXpro','CAREL MPXone','CAREL UltraCella','CAREL ir33','Eliwell iCOOL','Eliwell Free Smart','Eliwell EWPlus','Dixell XR','Dixell XH','Danfoss AK-CC55','Danfoss ERC']}),F('adr','Adresse réseau',{ph:'ex. 01 · RS485 01'}),F('evap','Évaporateur'),F('puiss','Puissance (kW)',{n:1}),F('det','Détendeur',{t:'sel',o:['Thermostatique','Électronique','Capillaire','Pressostatique'].map(x=>[x,x])}),F('orif','Orifice'),F('ev','Électrovanne')]},
  {h:'Dégivrage',f:[F('dg.type','Type',{t:'sel',o:Object.entries(DGT)}),F('dg.nb','Nombre par jour',{n:1}),F('dg.h0','Premier dégivrage (hh:mm)',{t:'time'}),F('dg.hor','Horaires manuels (remplacent le calcul)',{w:2,ph:'ex. 02h00 08h00 14h00 20h00'}),F('dg.dmax','Durée max (min)',{n:1}),F('dg.tfin','T° fin (°C)',{n:1}),F('dg.egout','Égouttage (min)',{n:1}),F('dg.vent','Ventilateurs',{t:'sel',o:Object.entries(VENT)}),F('dg.vret','Retard ventilateurs (min)',{n:1}),F('dg.vtemp','Redémarrage ventilateurs sous (°C)',{n:1})]},
- {h:'Alarmes et intervention',f:[F('alHT','Alarme haute (°C)',{n:1}),F('alBT','Alarme basse (°C)',{n:1}),F('alRet','Retard alarme (min)',{n:1}),F('date','Date de réglage',{t:'date'}),F('tech','Technicien'),F('notes','Mention libre',{t:'ta',w:'f'})]}];
+ {h:'Alarmes et intervention',f:[F('alHT','Écart alarme haute (K, + au-dessus de la consigne)',{n:1}),F('alBT','Écart alarme basse (K, − sous la consigne)',{n:1}),F('alRet','Retard alarme (min)',{n:1}),F('date','Date de réglage',{t:'date'}),F('tech','Technicien'),F('notes','Mention libre',{t:'ta',w:'f'})]}];
 const IF=[{h:'Client et site',f:[F('client','Client',{w:2}),F('site','Site / magasin',{w:2}),F('adr','Adresse',{w:'f'}),F('contact','Contact')]}];
 const SF=[{h:'Installateur (repris sur toutes les étiquettes)',f:[F('inst','Raison sociale',{w:2}),F('att','N° attestation de capacité'),F('tel','Téléphone'),F('logo','Logo et nom THTM Réfrigération en couleurs',{t:'ck',w:2}),F('cut','Coupe après impression (Wi-Fi)',{t:'sel',o:[['full','Coupe complète'],['half','Prédécoupe'],['none','Pas de coupe']]})]}];
 
@@ -2722,7 +2726,7 @@ function renderMain(){
   if(S.tab==='pst'){
     if(!i.p.find(p=>p.id===S.sp))S.sp=i.p[0]&&i.p[0].id;
     const p=i.p.find(x=>x.id===S.sp);
-    const chips=i.p.map(x=>`<button class="chip" data-p="${esc(x.id)}" aria-pressed="${x.id===S.sp}">${esc(x.rep||'?')} · ${esc(x.nom)}<small>${esc(deg(x.cons))} · ${esc(String(Math.round(num(x.dg&&x.dg.nb))))} dég./j</small></button>`).join('');
+    const chips=i.p.map(x=>`<button class="chip" data-p="${esc(x.id)}" aria-pressed="${x.id===S.sp}">${esc(x.rep||'?')} · ${esc(x.nom)}<small>${esc(consTxt(x))} · ${esc(String(Math.round(num(x.dg&&x.dg.nb))))} dég./j</small></button>`).join('');
     if(!p){main.innerHTML=`<div class="chips">${chips}<button class="btn pri" id="padd">Ajouter un poste</button></div><div class="card empty">Aucun poste froid. Ajoutez-en un : consigne, régulateur, évaporateur et réglages de dégivrage.</div>`;return}
     main.innerHTML=`<div class="chips">${chips}<button class="btn pri" id="padd">Ajouter un poste</button></div>
     <div class="wrap"><div>${form(PF,p,'p')}<div class="acts"><button class="btn pri" data-x="pprint">Imprimer</button><button class="btn" data-x="ppdf">PDF</button><button class="btn" data-x="ppng">PNG</button><button class="btn" id="pdup">Dupliquer le poste</button><button class="btn del" id="pdel">Supprimer</button></div></div>
@@ -2730,7 +2734,7 @@ function renderMain(){
     return;
   }
   // impression
-  const items=[...i.g.map(g=>({k:'g',o:g,t:(g.rep||'?')+' · étiquette groupe',s:g.fl+' · '+fr(fgas(g).t,1)+' t éq. CO2'})),...i.p.map(p=>({k:'p',o:p,t:(p.rep||'?')+' · fiche poste',s:p.nom}))];
+  const items=[...i.g.map(g=>({k:'g',o:g,t:(g.rep||'?')+' · étiquette groupe',s:g.fl+' · '+fr(fgas(g).t,1)+' t éq. CO2'})),...i.p.map(p=>({k:'p',o:p,t:(p.rep||'?')+' · fiche poste',s:[p.nom,consTxt(p)].filter(Boolean).join(' · ')}))];
   main.innerHTML=`<div class="card"><h3>Étiquettes de l'installation<span>${esc(i.client||'sans nom')}</span></h3>
   ${items.length?`<div class="prt">${items.map(x=>`<label><input type="checkbox" class="ps" data-k="${x.k}" data-id="${esc(x.o.id)}" checked><span>${esc(x.t)}<small>${esc(x.s)}</small></span></label>`).join('')}</div>`:'<div class="empty">Rien à imprimer pour l\'instant.</div>'}
   <div class="acts"><span style="align-self:center">Format</span>${fmtSel()}</div>
@@ -3076,7 +3080,7 @@ main.addEventListener('input',e=>{
   touch(s==='s'?'set':'');
   if(e.type==='input'&&(k==='fl'||k==='gid'))return;
   updPreview();
-  if(s==='i'||s==='g'||s==='p'){renderBar();const ch=document.querySelector(`.chip[aria-pressed=true] `);if(ch&&(k==='rep'||k==='fl'||k==='nom'||k.startsWith('kg')||k==='cons'||k==='dg.nb')){const r=s==='g'?fgas(o):null;ch.innerHTML=s==='g'?`${esc(o.rep||'?')} · ${esc(o.fl)}<small>${esc(fr(r.kg))} kg · ${esc(fr(r.t,1))} t éq. CO2</small>`:`${esc(o.rep||'?')} · ${esc(o.nom)}<small>${esc(deg(o.cons))} · ${esc(String(Math.round(num(o.dg.nb))))} dég./j</small>`}}
+  if(s==='i'||s==='g'||s==='p'){renderBar();const ch=document.querySelector(`.chip[aria-pressed=true] `);if(ch&&(k==='rep'||k==='fl'||k==='nom'||k.startsWith('kg')||k==='cons'||k==='consP'||k==='consN'||k==='consC'||k==='dg.nb')){const r=s==='g'?fgas(o):null;ch.innerHTML=s==='g'?`${esc(o.rep||'?')} · ${esc(o.fl)}<small>${esc(fr(r.kg))} kg · ${esc(fr(r.t,1))} t éq. CO2</small>`:`${esc(o.rep||'?')} · ${esc(o.nom)}<small>${esc(consTxt(o))} · ${esc(String(Math.round(num(o.dg.nb))))} dég./j</small>`}}
 });
 main.addEventListener('change',e=>{
   const el=e.target;
@@ -3087,7 +3091,7 @@ main.addEventListener('change',e=>{
   if(el.id==='ip'){S.set.ip=el.value.trim();touch('set');return}
   if(el.dataset.k==='fl'){const i=I(),g=i.g.find(x=>x.id===S.sg);sv(g,'fl',el.value);touch();renderMain();return}
   if(el.dataset.k==='hr'&&el.dataset.s==='p'){sv(I().p.find(x=>x.id===S.sp),'hr',el.checked);touch();renderMain();return}
-  if(el.dataset.k==='type'&&el.dataset.s==='p'){sv(I().p.find(x=>x.id===S.sp),'type',el.value);touch();renderMain();return}
+  if(el.dataset.k==='type'&&el.dataset.s==='p'){const o=I().p.find(x=>x.id===S.sp);sv(o,'type',el.value);if(el.value==='clim'){o.dg=o.dg||{};o.dg.nb='0';if(!o.nom||o.nom==='Chambre froide')o.nom='Climatisation'}touch();renderAll();return}
   if(el.dataset.k==='gid'){sv(I().p.find(x=>x.id===S.sp),'gid',el.value);touch();updPreview();return}
   if(el.id==='imp'&&el.files[0]){el.files[0].text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.inst))throw 0;let n=0;d.inst.forEach(x=>{if(!x||!x.id)return;x.upd=Date.now();const k=S.inst.findIndex(y=>y.id===x.id);k<0?S.inst.push(x):S.inst[k]=x;dirty.add(x.id);n++});if(d.set){S.set=Object.assign(S.set,d.set);dirty.add('settings')}touch();renderAll();toast(n+' installation(s) importée(s)')}catch(err){toast('Fichier non reconnu')}})}
 });
