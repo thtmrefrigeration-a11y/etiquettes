@@ -2865,29 +2865,36 @@ try{
     Write-Output ('STATE '+(V $s 'print_state')+' | '+(V $s 'print_job_stage')+' | '+(V $s 'print_job_error')+' | reste '+(V $s 'remain'))
     $c.Close();exit 0
   }
+  $lf=Join-Path (Split-Path -LiteralPath $list) 'lock.txt'
+  function Rel($t){if($t){Q $ns ('<lock>'+$nl+'<op>cancel</op>'+$nl+'<job_token>'+$t+'</job_token>'+$nl+'</lock>');$null=ReadVC $ns '</status>' 3000}}
+  $s0=St $ns
+  if((V $s0 'print_state') -ne 'IDLE'){
+    if(Test-Path -LiteralPath $lf){Rel ((Get-Content -LiteralPath $lf -Raw).Trim());Remove-Item -LiteralPath $lf -Force;Start-Sleep -Milliseconds 1500;$s0=St $ns}
+    if((V $s0 'print_state') -ne 'IDLE'){Write-Output ('ERR Imprimante occupée ('+(V $s0 'print_state')+' / '+(V $s0 'print_job_stage')+') : un travail précédent est bloqué. Éteignez la VC-500W 10 s, rallumez-la, puis relancez.');$c.Close();exit 6}
+  }
   $k=0
   Q $ns ('<lock>'+$nl+'<op>set</op>'+$nl+'<page_count>-1</page_count>'+$nl+'<job_timeout>99</job_timeout>'+$nl+'</lock>')
   $la=ReadVC $ns '</status>' 6000
   $tok=V $la 'job_token'
-  $jt='';if($tok){$jt='<job_token>'+$tok+'</job_token>'+$nl}
+  $jt='';if($tok){$jt='<job_token>'+$tok+'</job_token>'+$nl;Set-Content -LiteralPath $lf $tok}
   foreach($ln in $lines[1..($lines.Count-1)]){
     if(-not $ln){continue}
     $img=[IO.File]::ReadAllBytes($ln.Split('|')[0])
     Q $ns ('<print>'+$nl+'<mode>vivid</mode>'+$nl+'<speed>0</speed>'+$nl+'<lpi>317</lpi>'+$nl+'<width>0</width>'+$nl+'<height>0</height>'+$nl+'<dataformat>jpeg</dataformat>'+$nl+'<autofit>1</autofit>'+$nl+'<datasize>'+$img.Length+'</datasize>'+$nl+'<cutmode>'+$cut+'</cutmode>'+$nl+$jt+'</print>')
     $a=ReadVC $ns '</status>' 8000
     $code=V $a 'code'
-    if($code -ne '0'){Write-Output ('ERR Refus imprimante : '+(V $a 'comment')+' (code '+$code+')');$c.Close();exit 4}
+    if($code -ne '0'){Rel $tok;Remove-Item -LiteralPath $lf -Force -ErrorAction SilentlyContinue;Write-Output ('ERR Refus imprimante : '+(V $a 'comment')+' (code '+$code+')'+$(if($code -eq '3'){' : vérifiez que la cassette est bien enclenchée et le capot fermé, sinon éteignez/rallumez la VC-500W'}else{''}));$c.Close();exit 4}
     $ns.Write($img,0,$img.Length);$ns.Flush()
     $a=ReadVC $ns '</status>' 30000
     $code=V $a 'code'
-    if($code -and $code -ne '0'){Write-Output ('ERR Impression : '+(V $a 'comment'));$c.Close();exit 5}
+    if($code -and $code -ne '0'){Rel $tok;Remove-Item -LiteralPath $lf -Force -ErrorAction SilentlyContinue;Write-Output ('ERR Impression : '+(V $a 'comment'));$c.Close();exit 5}
     $k++
     $sw=[Diagnostics.Stopwatch]::StartNew()
     $pl='';$same=0
     do{Start-Sleep -Milliseconds 2000;$s=St $ns;$ps=V $s 'print_state';$ln2=V $s 'print_line';if($ln2 -and $ln2 -ne '0' -and $ln2 -eq $pl){$same++}else{$same=0};$pl=$ln2}while($ps -ne 'IDLE' -and $same -lt 2 -and $sw.Elapsed.TotalSeconds -lt 120)
     Write-Output ('JOB '+$k+' '+$ps+' '+(V $s 'print_job_error'))
   }
-  if($tok){Q $ns ('<lock>'+$nl+'<op>cancel</op>'+$nl+'<job_token>'+$tok+'</job_token>'+$nl+'</lock>');$null=ReadVC $ns '</status>' 4000
+  if($tok){Q $ns ('<lock>'+$nl+'<op>cancel</op>'+$nl+'<job_token>'+$tok+'</job_token>'+$nl+'</lock>');$null=ReadVC $ns '</status>' 4000;Remove-Item -LiteralPath $lf -Force -ErrorAction SilentlyContinue
     $sw=[Diagnostics.Stopwatch]::StartNew();do{Start-Sleep -Milliseconds 1500;$s=St $ns;$ps=V $s 'print_state'}while($ps -ne 'IDLE' -and $sw.Elapsed.TotalSeconds -lt 60)}
   $c.Close()
   Write-Output ('OK '+$k+' lock='+$tok)
